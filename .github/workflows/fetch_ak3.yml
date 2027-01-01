@@ -1,0 +1,32 @@
+name: Fetch verified AK3 to cache branch
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and verify AK3
+        run: |
+          set -e
+          URL="https://github.com/sunnycfan/oneplus13-kernel-cn/releases/download/oneplus13-cn-build-261220094308/AnyKernel3_BakaSU_35345_6.6.118.zip"
+          EXPECT="a67a2080ed0548574a813e5d4749dda922054ebcbf4ed8e97752cec307b4b2f0"
+          curl -fsSL --retry 5 --max-time 300 "$URL" -o ak3.zip
+          echo "$EXPECT  ak3.zip" | sha256sum -c -
+          ls -lh ak3.zip
+      - name: Push to ak3-cache branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" work
+          cd work
+          git checkout --orphan ak3-cache
+          git rm -rf . >/dev/null 2>&1 || true
+          cp ../ak3.zip AnyKernel3_BakaSU_35345_6.6.118.zip
+          git config user.name "cache-bot"
+          git config user.email "cache-bot@users.noreply.github.com"
+          git add -f AnyKernel3_BakaSU_35345_6.6.118.zip
+          git commit -m "Cache verified AnyKernel3 BakaSU 35345"
+          git push -u origin ak3-cache --force
